@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f3f4f6">
+<title>SchedLite</title>
+<style>
+  :root{
+    --bg:#f3f4f6; --card:#fff; --fg:#0f1115; --sub:#8b919c; --faint:#a8adb6;
+    --line:#eef0f3; --accent:#1677ff; --accent-soft:#e9f1ff;
+    --danger:#d94848; --ok:#12b76a; --track:#d9dce1;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--fg)}
+  body{
+    font:15px/1.45 -apple-system,"PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;
+    max-width:560px;margin:0 auto;
+    padding:20px 16px calc(28px + env(safe-area-inset-bottom));
+  }
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  button:disabled{opacity:.4}
+
+  header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:4px 2px 18px}
+  h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.3px}
+  .sub{margin:4px 0 0;font-size:12px;color:var(--sub)}
+  .pill{flex:none;margin-top:3px;font-size:11px;font-weight:500;color:var(--sub);
+    background:#fff;border:1px solid var(--line);border-radius:99px;padding:5px 11px;white-space:nowrap}
+  .pill.on{color:var(--accent);background:var(--accent-soft);border-color:#d6e6ff}
+  .pill.live{color:#fff;background:var(--accent);border-color:var(--accent)}
+  .pill.warn{color:var(--danger);background:#fdeeee;border-color:#f7d9d9}
+
+  .sec{margin-bottom:16px}
+  .sec-t{margin:0 0 7px 4px;font-size:11.5px;font-weight:500;color:var(--faint);letter-spacing:.2px}
+
+  .card{background:var(--card);border-radius:var(--radius);padding:0 15px;
+    box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .card.plain{padding:4px}
+
+  /* 模式分段 */
+  .seg{display:flex;gap:4px;background:#f1f3f6;border-radius:10px;padding:3px;margin:10px 0 10px}
+  .seg button{flex:1;padding:8px 0;border-radius:8px;font-size:13.5px;font-weight:500;color:var(--sub);transition:background .15s,color .15s}
+  .seg button.on{background:#fff;color:var(--accent);box-shadow:0 1px 3px rgba(16,24,40,.10)}
+
+  /* 行 */
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;min-height:49px}
+  .row+.row{border-top:1px solid var(--line)}
+  .row:first-child{padding-top:14px}
+  .k{font-size:14.5px;color:var(--fg)}
+  .cap{margin:0 0 13px;font-size:11.5px;line-height:1.6;color:var(--faint)}
+  .row .cap{margin:2px 0 0}
+
+  /* 开关 */
+  .sw{cursor:pointer}
+  .sw input{position:absolute;opacity:0;width:0;height:0}
+  .sw i{flex:none;width:44px;height:26px;border-radius:99px;background:var(--track);position:relative;transition:background .18s}
+  .sw i::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;
+    background:#fff;box-shadow:0 1px 3px rgba(16,24,40,.22);transition:transform .18s}
+  .sw input:checked+i{background:var(--accent)}
+  .sw input:checked+i::after{transform:translateX(18px)}
+
+  /* 频率行 */
+  .freq{display:flex;align-items:center;gap:12px;padding:12px 0}
+  .freq+.freq{border-top:1px solid var(--line)}
+  .freq .l{flex:1;min-width:0}
+  .freq .l b{display:block;font-size:14px;font-weight:500}
+  .freq .l span{display:block;font-size:11px;color:var(--faint);margin-top:1px}
+  .freq .r{flex:none;width:132px;text-align:right}
+  .num{font-size:13px;color:var(--fg);font-variant-numeric:tabular-nums}
+  .num em{font-style:normal;color:var(--faint)}
+  .bar{height:4px;border-radius:3px;background:#eef0f3;margin-top:6px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:3px;background:var(--accent);transition:width .25s}
+
+  /* 操作按钮 */
+  .ops{display:flex;gap:8px;margin:10px 0}
+  .ops button{flex:1;padding:11px 0;border-radius:10px;background:#f5f6f8;font-size:13.5px;color:#3a3f47}
+  .ops button:active{background:#eceef2}
+  .ops .danger{color:var(--danger);background:#fdf1f1}
+
+  .mrow{padding:13px 0}
+  .mrow+.mrow{border-top:1px solid var(--line)}
+  .mrow-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:9px}
+  .mrow-h .k{font-size:13.5px}
+  .mrow-h .v{font-size:12.5px;color:var(--accent);font-variant-numeric:tabular-nums}
+  input.range{-webkit-appearance:none;appearance:none;display:block;width:100%;height:4px;margin:0;
+    border-radius:3px;background:#e9ecf1;outline:none}
+  input.range::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+    background:#fff;border:1px solid #ccd2db;box-shadow:0 1px 3px rgba(16,24,40,.22)}
+  input.range::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;
+    border:1px solid #ccd2db;box-shadow:0 1px 3px rgba(16,24,40,.22)}
+  .reset{width:100%;padding:10px 0;border-radius:9px;background:#f5f6f8;font-size:13px;color:#565b64}
+
+  .foot{margin:18px 0 0;text-align:center;font-size:11px;line-height:1.7;color:var(--faint)}
+
+  /* 无桥提示 */
+  .code{margin:0 0 12px;padding:11px 12px;background:#f7f8fa;border:1px solid var(--line);border-radius:10px;
+    font:11px/1.7 ui-monospace,Menlo,monospace;color:#41464e;white-space:pre;overflow-x:auto}
+  .mini{margin:0 0 10px;font-size:12px;line-height:1.7;color:var(--sub)}
+  .mini b{color:var(--fg);font-weight:600}
+  .copy{width:100%;padding:11px 0;border-radius:10px;background:#f5f6f8;font-size:13px;color:#3a3f47}
+
+  .toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translate(-50%,6px);
+    background:rgba(15,17,21,.9);color:#fff;font-size:12.5px;padding:9px 18px;border-radius:99px;
+    opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;white-space:nowrap}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>SchedLite</h1>
+    <p class="sub" id="subtitle">游戏内 CPU / GPU 频率约束</p>
+  </div>
+  <span class="pill" id="pill">读取中</span>
+</header>
+
+<section class="sec" id="modeSec">
+  <p class="sec-t">模式</p>
+  <div class="card plain">
+    <div class="seg" id="modes">
+      <button data-mode="powersave">省电</button>
+      <button data-mode="balanced">均衡</button>
+      <button data-mode="gaming">电竞</button>
+      <button data-mode="manual">手动</button>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="manualSec" style="display:none">
+  <p class="sec-t">手动上限</p>
+  <div class="card" id="manual"></div>
+  <div class="card" style="margin-top:8px">
+    <label class="row sw">
+      <span class="k">锁定 CPU 频率</span>
+      <input type="checkbox" id="lock"><i></i>
+    </label>
+    <p class="cap" id="lockCap">把每个簇的上限同时写为下限（min = max），CPU 固定在所设频率。只影响 CPU，不改 GPU；仅在游戏内生效。</p>
+  </div>
+</section>
+
+<section class="sec" id="scopeSec">
+  <p class="sec-t">作用范围</p>
+  <div class="card">
+    <label class="row sw">
+      <span class="k">仅游戏中生效</span>
+      <input type="checkbox" id="scope"><i></i>
+    </label>
+    <p class="cap" id="scopeCap">日常使用（桌面、聊天、视频、刷短视频）不写入任何频率。</p>
+  </div>
+</section>
+
+<section class="sec" id="switchSec">
+  <p class="sec-t">游戏增强</p>
+  <div class="card">
+    <label class="row sw"><span class="k">禁止 GPU Boost</span><input type="checkbox" id="boost"><i></i></label>
+    <label class="row sw"><span class="k">禁止 GameOpt 限频</span><input type="checkbox" id="gameopt"><i></i></label>
+    <label class="row sw"><span class="k">HP 稳帧</span><input type="checkbox" id="hp"><i></i></label>
+    <label class="row sw" id="affRow"><span class="k">大核亲和辅助</span><input type="checkbox" id="affine"><i></i></label>
+    <p class="cap" id="sup"></p>
+    <p class="cap" id="hpCap" style="margin-top:-4px">HP 稳帧：平时窄带（下限 75%）；负载高时自动 Turbo，CPU/GPU/DDR 一起提频，帧率更稳。</p>
+    <p class="cap" id="affCap" style="margin-top:-4px">大核亲和：把 RenderThread / GameThread 绑到中大核，缓解大核空转；与 AsoulOpt 同类功能可能冲突，只开一个。</p>
+  </div>
+</section>
+
+<section class="sec" id="infoSec">
+  <p class="sec-t">实时频率</p>
+  <div class="card" id="info"></div>
+</section>
+
+<section class="sec">
+  <p class="sec-t">操作</p>
+  <div class="card plain">
+    <div class="ops">
+      <button id="ref">刷新</button>
+      <button id="stop">停止</button>
+      <button id="rev" class="danger">还原</button>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="fallback" style="display:none">
+  <p class="sec-t">无法执行</p>
+  <div class="card" style="padding-top:14px">
+    <p class="mini">页面没有拿到 root 执行通道，按钮和频率都不可用。</p>
+    <p class="mini">请从 <b>KernelSU / APatch 管理器的模块页 → 打开 WebUI</b> 进入；在浏览器或文件管理器里打开本页是无效的。</p>
+    <p class="mini">临时可用命令行（任意 root 终端 / ADB）：</p>
+    <pre class="code" id="cmds">su -c 'sh /data/adb/modules/SchedLite/bin/sched.sh gaming'
+su -c 'sh /data/adb/modules/SchedLite/bin/sched.sh stop'
+su -c 'sh /data/adb/modules/SchedLite/bin/sched.sh status'</pre>
+    <button class="copy" id="copy">复制命令</button>
+    <p class="mini" id="diag" style="margin:12px 0 4px"></p>
+  </div>
+</section>
+
+<p class="foot">游戏退出 / 停止 / 卸载都会还原 · 无开机自启 · 打开本页即恢复上次模式</p>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+const $ = s => document.querySelector(s);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+
+const CANDIDATES = [
+  '/data/adb/modules/SchedLite',
+  '/data/adb/ksu/modules/SchedLite',
+  '/data/adb/ap/modules/SchedLite'
+];
+let DIR = CANDIDATES[0];
+
+// ---------- 执行桥 ----------
+// KernelSU / APatch 系管理器注入的是 window.ksu（JS 接口对象），
+// 并不存在 "kernelsu" 这个模块名；npm 的 kernelsu 包本身就是转调 window.ksu。
+let exec = null;
+let BRIDGE = '';
+let seqCb = 0;
+
+function ksuExec(cmd) {
+  return new Promise((resolve, reject) => {
+    const name = '__slcb' + (++seqCb) + '_' + Date.now();
+    const timer = setTimeout(() => { delete window[name]; reject(new Error('bridge timeout')); }, 20000);
+    window[name] = (errno, stdout, stderr) => {
+      clearTimeout(timer); delete window[name];
+      resolve({ errno, stdout, stderr });
+    };
+    try {
+      window.ksu.exec(cmd, '{}', name);
+    } catch (e) {
+      clearTimeout(timer); delete window[name]; reject(e);
+    }
+  });
+}
+
+function normExec(fn) {
+  return async cmd => {
+    let r = null;
+    try { r = await fn(cmd); } catch (e) { return { errno: 1, stdout: '', stderr: String(e) }; }
+    if (r == null) return { errno: 0, stdout: '' };
+    if (typeof r === 'string') {
+      try { const j = JSON.parse(r); if (j && typeof j === 'object' && 'stdout' in j) return j; } catch (e) {}
+      return { errno: 0, stdout: r };
+    }
+    return r;
+  };
+}
+
+async function initBridge() {
+  if (window.ksu && typeof window.ksu.exec === 'function') { exec = ksuExec; BRIDGE = 'ksu'; return; }
+  for (const n of ['mmrl', 'apatch', 'mmm']) {
+    const api = window[n];
+    if (api && typeof api.exec === 'function') { exec = normExec(cmd => api.exec(cmd)); BRIDGE = n; return; }
+  }
+  try {
+    const m = await import('kernelsu');
+    if (m && typeof m.exec === 'function') { exec = normExec(m.exec); BRIDGE = 'kernelsu'; return; }
+  } catch (e) { /* 未打包环境里正常失败 */ }
+}
+
+async function raw(cmd) {
+  if (!exec) return '';
+  const r = await exec(cmd);
+  return (r && r.stdout) || '';
+}
+const sh = args => raw(`sh ${DIR}/bin/sched.sh ${args}`);
+
+let tt;
+function toast(m) {
+  const t = $('#toast'); t.textContent = m; t.classList.add('show');
+  clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1500);
+}
+
+async function detect() {
+  for (const d of CANDIDATES) {
+    const out = await raw(`test -f ${d}/bin/sched.sh && echo ok`);
+    if (out.trim() === 'ok') { DIR = d; return; }
+  }
+}
+
+const mhz = (v, unit) => {
+  const n = parseInt(v, 10);
+  if (!n || isNaN(n)) return '—';
+  return Math.round(n / unit).toString();
+};
+
+const GROUP_CN = { prime: '超大核', big: '大核', mid: '中核', little: '小核' };
+const STA_CN = { powersave: '省电', balanced: '均衡', gaming: '电竞', manual: '手动' };
+
+function freqRow(name, sub, cur, cap, unit, gov) {
+  const r = el('div', 'freq');
+  const l = el('div', 'l');
+  l.append(el('b', null, name), el('span', null, [sub, gov].filter(Boolean).join(' · ')));
+  const rr = el('div', 'r');
+  const num = el('div', 'num');
+  num.innerHTML = `${mhz(cur, unit)}<em> / ${mhz(cap, unit)} MHz</em>`;
+  const bar = el('div', 'bar'); const fill = el('i');
+  const c = parseInt(cur, 10), mx = parseInt(cap, 10);
+  fill.style.width = (c > 0 && mx > 0 ? Math.min(100, Math.round(c * 100 / mx)) : 0) + '%';
+  bar.appendChild(fill);
+  rr.append(num, bar);
+  r.append(l, rr);
+  return r;
+}
+
+const INFO_ROWS = {};
+let INFO_SIG = '';
+let TEMP_VAL = null;
+
+function makeFreqRow(id, title) {
+  const r = el('div', 'freq');
+  const l = el('div', 'l');
+  const sp = el('span');
+  l.append(el('b', null, title), sp);
+  const rr = el('div', 'r');
+  const num = el('div', 'num');
+  const bar = el('div', 'bar');
+  const fill = el('i');
+  bar.appendChild(fill);
+  rr.append(num, bar);
+  r.append(l, rr);
+  INFO_ROWS[id] = { sub: sp, num, fill };
+  $('#info').appendChild(r);
+}
+
+function updateFreqRow(o, sub, cur, cap, unit, gov) {
+  o.sub.textContent = [sub, gov].filter(Boolean).join(' · ');
+  o.num.innerHTML = `${mhz(cur, unit)}<em> / ${mhz(cap, unit)} MHz</em>`;
+  const c = parseInt(cur, 10), mx = parseInt(cap, 10);
+  o.fill.style.width = (c > 0 && mx > 0 ? Math.min(100, Math.round(c * 100 / mx)) : 0) + '%';
+}
+
+function showFallback() {
+  $('#pill').textContent = '无法执行';
+  $('#pill').className = 'pill warn';
+  $('#fallback').style.display = '';
+  $('#modeSec').style.display = 'none';
+  $('#manualSec').style.display = 'none';
+  $('#lock').disabled = true;
+  $('#hp').disabled = true;
+  $('#affine').disabled = true;
+  $('#scopeSec').style.display = 'none';
+  $('#switchSec').style.display = 'none';
+  $('#infoSec').style.display = 'none';
+  document.querySelectorAll('.ops button').forEach(b => b.disabled = true);
+  const kinds = ['ksu', 'mmrl', 'apatch', 'mmm']
+    .map(n => `${n}=${typeof window[n]}`).join(' ');
+  $('#diag').textContent = `诊断：${kinds}｜bridge=${BRIDGE || 'none'}`;
+}
+
+function render(out) {
+  if (!exec) { showFallback(); return; }
+  $('#fallback').style.display = 'none';
+  $('#modeSec').style.display = '';
+  $('#modes').style.display = '';
+  $('#scopeSec').style.display = '';
+  $('#switchSec').style.display = '';
+  $('#infoSec').style.display = '';
+  document.querySelectorAll('.ops button').forEach(b => b.disabled = false);
+
+  const kv = {}; const cpus = []; const man = {}; let gpu = null; const vendor = [];
+  for (const line of out.split('\n')) {
+    if (!line) continue;
+    if (line.startsWith('CPU|')) {
+      const p = line.split('|');
+      cpus.push({ id: p[1], g: p[2], n: p[3], gov: p[4], cur: p[5], max: p[6], hw: p[7], hwmin: p[9] });
+    } else if (line.startsWith('GPU|')) {
+      const p = line.split('|');
+      const av = (p[6] || '').split(' ').map(Number).filter(x => x > 0);
+      gpu = { id: p[1], gov: p[2], cur: p[3], min: p[4], max: p[5],
+              hw: av.length ? Math.max(...av) : p[5] };
+    } else if (line.startsWith('MANUAL|')) {
+      const p = line.split('|');
+      man[p[1]] = parseInt(p[2], 10) || 0;
+    } else if (line.startsWith('VENDOR|')) {
+      const p = line.split('|');
+      vendor.push({ path: p[1], val: p[2] });
+    } else {
+      const i = line.indexOf('=');
+      if (i > 0) kv[line.slice(0, i)] = line.slice(i + 1);
+    }
+  }
+
+  // 状态胶囊
+  const pill = $('#pill');
+  const run = kv.RUN === '1';
+  const st = kv.STATE || 'none';
+  const active = (kv.ACTIVE || '').split('|');
+  const thrLoad = active[2] || '0';
+  const socTemp = parseInt(active[3], 10) || 0;
+  const burst = active[4] === '1';
+  const turbo = active[5] === '1';
+  if (!run) {
+    pill.textContent = '已停止'; pill.className = 'pill';
+  } else if (st === 'none') {
+    pill.textContent = '待机'; pill.className = 'pill';
+  } else if (active[0]) {
+    pill.textContent = '游戏中 · ' + thrLoad + '%'; pill.className = 'pill live';
+  } else {
+    pill.textContent = (kv.SCOPE === 'always' ? '全局 · ' : '待机 · ') + (STA_CN[st] || st);
+    pill.className = 'pill on';
+  }
+
+  document.querySelectorAll('[data-mode]').forEach(b =>
+    b.classList.toggle('on', b.dataset.mode === st && run));
+
+  // 手动上限
+  const manualSec = $('#manualSec');
+  if (st === 'manual' && cpus.length) {
+    manualSec.style.display = '';
+    buildManual(cpus, gpu, man);
+    $('#lock').checked = kv.LOCK === '1';
+    $('#lock').disabled = !exec;
+  } else {
+    manualSec.style.display = 'none';
+  }
+
+  // 作用范围
+  const gameOnly = kv.SCOPE !== 'always';
+  $('#scope').checked = gameOnly;
+  $('#scope').disabled = !exec;
+  $('#scopeCap').textContent = gameOnly
+    ? '日常使用（桌面、聊天、视频、刷短视频）不写入任何频率。'
+    : '已关闭：日常使用也会按当前模式压频率，可能影响流畅度。';
+
+  // 增强开关
+  const bs = $('#boost'), go = $('#gameopt');
+  bs.checked = kv.BOOST === '1'; go.checked = kv.GAMEOPT === '1';
+  bs.disabled = go.disabled = !exec;
+  bs.closest('.row').style.display = kv.BOOST_SUP === '1' ? '' : 'none';
+  go.closest('.row').style.display = kv.GAMEOPT_SUP === '1' ? '' : 'none';
+  $('#switchSec').style.display = (kv.BOOST_SUP === '1' || kv.GAMEOPT_SUP === '1' || kv.AFFINE_SUP === '1') ? '' : 'none';
+  const hp = $('#hp'), af = $('#affine');
+  hp.checked = kv.HP === '1'; af.checked = kv.AFFINE === '1';
+  hp.disabled = af.disabled = !exec;
+  $('#affRow').style.display = kv.AFFINE_SUP === '1' ? '' : 'none';
+  $('#affCap').style.display = kv.AFFINE_SUP === '1' ? '' : 'none';
+  if (kv.AFFINE_SUP === '1' && kv.AFFMASK) {
+    $('#affCap').textContent = '大核亲和：把 RenderThread / GameThread 绑到中大核（掩码 ' + kv.AFFMASK + '）；与 AsoulOpt 同类功能可能冲突，只开一个。';
+  }
+
+  const missing = [];
+  if (kv.BOOST_SUP !== '1') missing.push('GPU Boost');
+  if (kv.GAMEOPT_SUP !== '1') missing.push('GameOpt');
+  $('#sup').textContent = missing.length ? '本机未暴露 ' + missing.join(' / ') + ' 节点，对应开关已隐藏。' : '';
+
+  // 频率列表：行元素复用，只在拓扑变化时重建，刷新时不闪
+  const sig = cpus.map(c => c.id + ':' + c.hw + ':' + c.hwmin).join(',')
+    + '|' + (gpu && gpu.id !== 'none' ? gpu.id + ':' + gpu.hw : '-')
+    + '|' + vendor.length;
+
+  if (sig !== INFO_SIG) {
+    INFO_SIG = sig;
+    const info = $('#info');
+    info.textContent = '';
+    for (const k in INFO_ROWS) delete INFO_ROWS[k];
+    if (!cpus.length) info.appendChild(el('p', 'cap', '未检测到 CPU 频率节点'));
+    for (const c of cpus) makeFreqRow('cpu:' + c.id, (GROUP_CN[c.g] || c.g) + ' · ' + c.id);
+    if (gpu && gpu.id !== 'none') makeFreqRow('gpu', 'GPU · ' + gpu.id);
+    else info.appendChild(el('p', 'cap', '未检测到 GPU devfreq 节点'));
+    for (const v of vendor) {
+      const r = el('div', 'row');
+      r.append(el('span', 'k', '系统限频层'), el('span', 'num', v.val));
+      info.appendChild(r);
+    }
+    const tr = el('div', 'row');
+    tr.append(el('span', 'k', 'SoC 温度 / 线程峰值'));
+    TEMP_VAL = el('span', 'num', '—');
+    tr.appendChild(TEMP_VAL);
+    info.appendChild(tr);
+  }
+
+  for (const c of cpus) {
+    const o = INFO_ROWS['cpu:' + c.id];
+    if (o) updateFreqRow(o, c.n + '核', c.cur, c.max || c.hw, 1000, c.gov);
+  }
+  if (gpu && gpu.id !== 'none' && INFO_ROWS['gpu']) {
+    updateFreqRow(INFO_ROWS['gpu'], '', gpu.cur, gpu.max, 1e6, gpu.gov);
+  }
+  if (TEMP_VAL) {
+    TEMP_VAL.textContent = (socTemp > 0 ? socTemp + '°C' : '—') + ' · ' + thrLoad + '%'
+      + (burst ? ' · 加载加速' : '') + (turbo ? ' · Turbo' : '');
+  }
+}
+
+let MSIG = '';
+
+function sliderRow(node, title, min, max, value, mul) {
+  const row = el('div', 'mrow');
+  const head = el('div', 'mrow-h');
+  const val = el('span', 'v', value + ' MHz');
+  head.append(el('span', 'k', title), val);
+  const inp = document.createElement('input');
+  inp.type = 'range';
+  inp.className = 'range';
+  inp.min = String(min); inp.max = String(max); inp.step = '50'; inp.value = String(value);
+  inp.addEventListener('input', () => { val.textContent = inp.value + ' MHz'; });
+  inp.addEventListener('change', async () => {
+    const mhz = parseInt(inp.value, 10);
+    await sh(`set ${node} ${Math.round(mhz * mul)}`);
+    toast(title + ' → ' + mhz + ' MHz');
+    refresh();
+  });
+  row.append(head, inp);
+  return row;
+}
+
+function buildManual(cpus, gpu, man) {
+  const sig = cpus.map(c => c.id + ':' + c.hw + ':' + c.hwmin).join(',')
+    + '|' + (gpu && gpu.id !== 'none' ? gpu.id + ':' + gpu.hw + ':' + gpu.min : 'none');
+  if (sig === MSIG) return;
+  MSIG = sig;
+  const box = $('#manual');
+  box.textContent = '';
+  for (const c of cpus) {
+    const lo = Math.round(parseInt(c.hwmin || c.hw, 10) / 1000);
+    const hi = Math.round(parseInt(c.hw, 10) / 1000);
+    let cur = man[c.id] ? Math.round(man[c.id] / 1000) : hi;
+    cur = Math.min(Math.max(cur, lo), hi);
+    box.appendChild(sliderRow(c.id, (GROUP_CN[c.g] || c.g) + ' · ' + c.id, lo, hi, cur, 1000));
+  }
+  if (gpu && gpu.id !== 'none') {
+    const lo = Math.round(parseInt(gpu.min || 0, 10) / 1e6);
+    const hi = Math.round(parseInt(gpu.hw || gpu.max, 10) / 1e6);
+    let cur = man.gpu ? Math.round(man.gpu / 1e6) : hi;
+    cur = Math.min(Math.max(cur, lo), hi);
+    box.appendChild(sliderRow('gpu', 'GPU · ' + gpu.id, lo, hi, cur, 1e6));
+  }
+  const rr = el('div', 'mrow');
+  const rb = el('button', 'reset', '重置手动值');
+  rb.addEventListener('click', async () => { MSIG = ''; await sh('set reset'); toast('已重置手动值'); refresh(); });
+  rr.appendChild(rb);
+  box.appendChild(rr);
+}
+
+async function refresh() {
+  if (!exec) { showFallback(); return; }
+  render(await sh('status'));
+}
+
+async function setMode(m) {
+  document.querySelectorAll('[data-mode]').forEach(b => b.disabled = true);
+  await sh(m);
+  toast('已切换到「' + (STA_CN[m] || m) + '」');
+  document.querySelectorAll('[data-mode]').forEach(b => b.disabled = false);
+  setTimeout(refresh, 350);
+}
+
+document.querySelectorAll('[data-mode]').forEach(b =>
+  b.addEventListener('click', () => setMode(b.dataset.mode)));
+
+$('#ref').addEventListener('click', () => { refresh(); toast('已刷新'); });
+$('#stop').addEventListener('click', async () => { await sh('stop'); toast('已停止并还原'); refresh(); });
+$('#rev').addEventListener('click', async () => { await sh('revert'); toast('已还原为系统原值'); refresh(); });
+
+$('#scope').addEventListener('change', async e => {
+  const want = e.target.checked ? 'game' : 'always';
+  await sh('scope ' + want);
+  toast(want === 'game' ? '仅游戏中生效' : '已改为全局生效');
+  refresh();
+});
+
+$('#lock').addEventListener('change', async e => {
+  const on = e.target.checked;
+  await sh('lock ' + (on ? '1' : '0'));
+  toast(on ? '已锁定 CPU 频率' : '已解除锁定');
+  refresh();
+});
+
+$('#boost').addEventListener('change', async e => {
+  await sh(e.target.checked ? 'boost-off' : 'boost-on');
+  toast(e.target.checked ? 'GPU Boost 已禁止' : 'GPU Boost 已恢复');
+  refresh();
+});
+$('#hp').addEventListener('change', async e => {
+  const on = e.target.checked;
+  await sh('hp ' + (on ? '1' : '0'));
+  toast(on ? 'HP 稳帧已开启' : 'HP 稳帧已关闭');
+  refresh();
+});
+
+$('#affine').addEventListener('change', async e => {
+  const on = e.target.checked;
+  await sh('affine ' + (on ? '1' : '0'));
+  toast(on ? '大核亲和已开启' : '大核亲和已关闭');
+  refresh();
+});
+
+$('#gameopt').addEventListener('change', async e => {
+  await sh(e.target.checked ? 'gameopt-off' : 'gameopt-on');
+  toast(e.target.checked ? 'GameOpt 限频已禁止' : 'GameOpt 限频已恢复');
+  refresh();
+});
+
+$('#copy').addEventListener('click', async () => {
+  const text = $('#cmds').textContent;
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+  if (!ok) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove(); ok = true;
+    } catch (e) {}
+  }
+  toast(ok ? '已复制' : '复制失败，请长按选择');
+});
+
+let healed = false;
+
+async function selfHeal() {
+  if (!exec || healed) return;
+  const out = await sh('status');
+  const run = /^RUN=1$/m.test(out);
+  const m = (out.match(/^STATE=(.*)$/m) || [])[1] || 'none';
+  if (run || m === 'none') return;
+  healed = true;
+  await sh('resume');
+  toast('已恢复上次模式');
+  refresh();
+}
+
+await initBridge();
+await detect();
+await refresh();
+await selfHeal();
+
+setInterval(() => { if (!document.hidden) refresh(); }, 6000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>
