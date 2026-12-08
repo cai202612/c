@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>可以成为我的恋人吗</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  min-height:100vh;
+  background:#ffd6e0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  font-family:system-ui;
+  overflow:hidden;
+}
+.box{text-align:center;}
+img{width:220px;margin-bottom:20px;object-fit:contain;}
+.question{font-size:28px;color:#444;margin-bottom:40px;}
+.btn-wrap{position:relative;width:260px;height:120px;margin:0 auto;}
+.yes{
+  position:absolute;
+  left:10px;bottom:10px;
+  padding:12px 30px;
+  background:#ed4c67;
+  color:white;border:none;border-radius:12px;font-size:20px;
+  transition: all 0.3s;
+}
+.no{
+  position:absolute;
+  right:10px;bottom:10px;
+  padding:12px 24px;
+  background:#888;
+  color:white;border:none;border-radius:12px;font-size:18px;
+  transition: all 0.2s;
+}
+.success{display:none;}
+.success h2{font-size:32px;color:#c2185b;}
+</style>
+</head>
+<body>
+<div class="box" id="page1">
+  <img id="mainImg" src="small.png" alt="小猫">
+  <div class="question" id="tipText">可以成为我的恋人吗？</div>
+  <div class="btn-wrap">
+    <button class="yes" id="yesBtn">可以</button>
+    <button class="no" id="noBtn">不要</button>
+  </div>
+</div>
+<div class="box success" id="page2">
+  <h2>太好了🥰！</h2>
+  <p>我超级喜欢你</p>
+</div>
+<script>
+const yesBtn = document.getElementById('yesBtn');
+const noBtn = document.getElementById('noBtn');
+const page1 = document.getElementById('page1');
+const page2 = document.getElementById('page2');
+const mainImg = document.getElementById('mainImg');
+const tipText = document.getElementById('tipText');
+
+const imgList = [
+  "small.png",
+  "angry.png"
+];
+const textList = [
+  "可以成为我的恋人吗？",
+  "如果泥小看我..."
+];
+
+let refuseCount = 0;
+
+function moveNo(){
+  const w = window.innerWidth - 120;
+  const h = window.innerHeight - 100;
+  noBtn.style.left = Math.random()*w + "px";
+  noBtn.style.top = Math.random()*h + "px";
+  refuseCount++;
+  yesBtn.style.transform = `scale(${1 + refuseCount*0.15})`;
+
+  // 循环切换图片文字
+  const idx = refuseCount % imgList.length;
+  mainImg.src = imgList[idx];
+  tipText.innerText = textList[idx];
+}
+noBtn.onmouseover = moveNo;
+noBtn.ontouchstart = moveNo;
+
+yesBtn.onclick = ()=>{
+  page1.style.display = "none";
+  page2.style.display = "block";
+}
+</script>
+</body>
+</html>
